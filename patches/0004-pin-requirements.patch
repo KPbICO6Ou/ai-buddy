@@ -1,0 +1,20 @@
+diff --git a/requirements.txt b/requirements.txt
+index 3e2c7a1..4e0e9d2 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,7 +1,7 @@
+-peewee
+-jinja2
+-requests
+-Pillow
+-python-dotenv
+-PySide6
++peewee==3.17.6
++jinja2==3.1.4
++requests==2.32.3
++Pillow==11.0.0
++python-dotenv==1.0.1
++PySide6==6.8.1.1
+
+
+

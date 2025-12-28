@@ -1,0 +1,6 @@
+peewee
+jinja2
+requests
+Pillow
+python-dotenv
+PySide6

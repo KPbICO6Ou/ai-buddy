@@ -1,0 +1,15 @@
+.vscode/
+.idea/
+.characters/
+__pycache__/
+*.py[cod]
+env/
+venv/
+build/
+dist/
+*.egg-info/
+.env
+*.swp
+*.swo
+NOTES.txt
+db.sqlite3

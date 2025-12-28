@@ -1,0 +1,26 @@
+diff --git a/database.py b/database.py
+index 6d8c4b1..a0f1b2c 100644
+--- a/database.py
++++ b/database.py
+@@ -54,12 +54,22 @@ class LLMFact(BaseModel):
+ def initialize_db():
+     """Initialize database connection and create all tables if they don't exist."""
+-    db.connect()
+-    db.create_tables([Message, UserFact, LLMFact])
+-    db.close()
++    # reuse_if_open=True prevents errors if initialize_db() is called multiple times
++    db.connect(reuse_if_open=True)
++    try:
++        db.create_tables([Message, UserFact, LLMFact])
++    finally:
++        if not db.is_closed():
++            db.close()
+ 
+ if __name__ == "__main__":
+     initialize_db()
+-    print(f"Database {DB_NAME} initialized.")
++    # DATABASE comes from main.py (env-driven)
++    print(f"Database initialized: {DATABASE}")
+
+
+

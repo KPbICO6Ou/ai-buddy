@@ -1,0 +1,20 @@
+diff --git a/test_app.py b/test_app.py
+index 1c3e8a4..c0b6d25 100644
+--- a/test_app.py
++++ b/test_app.py
+@@ -56,12 +56,16 @@ class TestAIBuddy(unittest.TestCase):
+         """Test complete chat flow including message saving and memory extraction."""
+         # Mock Ollama response
+         mock_response = MagicMock()
++        mock_response.status_code = 200
++        mock_response.reason = "OK"
+         mock_response.json.return_value = {
+             "response": "I heard you!\n[MEMORY:USER]\nUser said hello\n[END_MEMORY]"
+         }
++        mock_response.raise_for_status = MagicMock()
+         mock_post.return_value = mock_response
+ 
+         response = self.client.chat("Hello there")
+
+
+
