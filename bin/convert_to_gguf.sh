@@ -10,13 +10,39 @@ fi
 
 usage() {
   echo "Usage:"
-  echo "  $0 <repo_id> [--in <model_dir>] [--out <base_dir>] [--ollama]"
+  echo "  $0 <repo_id> [quant|list] [--in <model_dir>] [--out <base_dir>] [--ollama]"
+  echo
+  echo "Examples:"
+  echo "  $0 username/repo"
+  echo "  $0 username/repo Q4_K_M"
+  echo "  $0 username/repo list"
+  echo "  $0 username/repo Q5_K_M --ollama"
   echo
   echo "Defaults:"
   echo "  --in   = HF_HOME/<repo_name>"
   echo "  --out  = ./models"
+  echo "  quant  = QUANT from .env (or Q4_K_M)"
+  echo
   echo "Outputs:"
   echo "  <base_dir>/<repo_name>/build/*.gguf"
+}
+
+list_quants() {
+  echo "Common quantizations (llama.cpp gguf):"
+  echo "  Q2_K"
+  echo "  Q3_K_S  Q3_K_M"
+  echo "  Q4_0    Q4_K_S  Q4_K_M"
+  echo "  Q5_0    Q5_K_S  Q5_K_M"
+  echo "  Q6_K"
+  echo "  Q8_0"
+  echo "  F16"
+  echo
+  if [[ -x "${LLAMA_CPP_DIR:-/opt/llama.cpp}/build/bin/llama-quantize" ]]; then
+    echo "llama-quantize help (if you need exact list):"
+    "${LLAMA_CPP_DIR:-/opt/llama.cpp}/build/bin/llama-quantize" --help || true
+  else
+    echo "Hint: after llama.cpp build you can run: ${LLAMA_CPP_DIR:-/opt/llama.cpp}/build/bin/llama-quantize --help"
+  fi
 }
 
 if [[ $# -lt 1 ]]; then
@@ -26,6 +52,19 @@ fi
 
 REPO_ID="$1"
 shift
+
+SELECTOR=""
+if [[ $# -gt 0 ]]; then
+  case "$1" in
+    --*) : ;;
+    *) SELECTOR="$1"; shift ;;
+  esac
+fi
+
+if [[ -n "$SELECTOR" ]] && [[ "$SELECTOR" == */ ]]; then
+  echo "ERROR: quant must not end with '/': $SELECTOR" >&2
+  exit 2
+fi
 
 IN_DIR=""
 OUT_BASE="./models"
@@ -55,13 +94,23 @@ TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-.cache/huggingface/transformers}"
 LLAMA_CPP_DIR="${LLAMA_CPP_DIR:-/opt/llama.cpp}"
 
 OUTTYPE="${OUTTYPE:-f16}"
-QUANT="${QUANT:-Q4_K_M}"
+QUANT_DEFAULT="${QUANT:-Q4_K_M}"
 NUM_CTX="${NUM_CTX:-32768}"
 NUM_GPU="${NUM_GPU:-99}"
 
 PROMPT_FILE="${PROMPT_FILE:-PROMT.txt}"
 
 mkdir -p "$HF_HOME" "$HUGGINGFACE_HUB_CACHE" "$TRANSFORMERS_CACHE" "$OUT_BASE"
+
+if [[ -n "$SELECTOR" ]] && [[ "${SELECTOR,,}" == "list" ]]; then
+  list_quants
+  exit 0
+fi
+
+QUANT_SELECTED="$QUANT_DEFAULT"
+if [[ -n "$SELECTOR" ]]; then
+  QUANT_SELECTED="$SELECTOR"
+fi
 
 if [[ ! -f "$PROMPT_FILE" ]]; then
   echo "ERROR: prompt file not found: $PROMPT_FILE" >&2
@@ -115,7 +164,7 @@ python3 -m pip install --upgrade pip
 python3 -m pip install transformers torch sentencepiece
 
 F16_GGUF="${BUILD_DIR}/${REPO_NAME}.gguf"
-Q_TAG="$(echo "$QUANT" | tr '[:upper:]' '[:lower:]')"
+Q_TAG="$(echo "$QUANT_SELECTED" | tr '[:upper:]' '[:lower:]')"
 Q_GGUF="${BUILD_DIR}/${REPO_NAME}-${Q_TAG}.gguf"
 
 echo "Convert HF -> GGUF"
@@ -127,11 +176,11 @@ else
     --outtype "$OUTTYPE"
 fi
 
-echo "Quantize"
+echo "Quantize (${QUANT_SELECTED})"
 if [[ -f "$Q_GGUF" ]]; then
   echo "Exists: $Q_GGUF"
 else
-  "${LLAMA_CPP_DIR}/build/bin/llama-quantize" "$F16_GGUF" "$Q_GGUF" "$QUANT"
+  "${LLAMA_CPP_DIR}/build/bin/llama-quantize" "$F16_GGUF" "$Q_GGUF" "$QUANT_SELECTED"
 fi
 
 echo "Write Modelfile"
@@ -170,4 +219,13 @@ echo "Input : $IN_DIR"
 echo "Build : $BUILD_DIR"
 echo "GGUF  : $Q_GGUF"
 
-if [[ "$DO_OLLAMA" == "1" ]]_]()]()
+if [[ "$DO_OLLAMA" == "1" ]]; then
+  if command -v ollama >/dev/null 2>&1; then
+    MODEL_NAME="${OLLAMA_MODEL_NAME:-${REPO_NAME}-${Q_TAG}}"
+    echo "Ollama create: $MODEL_NAME"
+    ollama create "$MODEL_NAME" -f Modelfile
+    echo "Run: ollama run $MODEL_NAME"
+  else
+    echo "WARNING: ollama not found in PATH, skip ollama create" >&2
+  fi
+fi
